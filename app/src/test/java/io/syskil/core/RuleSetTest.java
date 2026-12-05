@@ -7,7 +7,6 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -58,8 +57,10 @@ public class RuleSetTest {
         RuleSet back = RuleSet.decode(rs.encode());
         assertEquals(2, back.size());
         assertEquals(CamMode.DENY, back.get("a").camera);
-        assertArrayEquals(new String[]{"a", "b"},
-                back.rules().stream().map(x -> x.pkg).toArray(String[]::new));
+        // Insertion order is stable across encode/decode.
+        java.util.List<String> order = new java.util.ArrayList<>();
+        for (AppRule r : back.rules()) order.add(r.pkg);
+        assertEquals(java.util.Arrays.asList("a", "b"), order);
     }
 
     @Test

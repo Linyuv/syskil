@@ -69,7 +69,6 @@ public final class IP {
     public static boolean isPrivate(String h) {
         if (h == null) return false;
         if (isLoopback(h)) return true;
-        if (h.endsWith(".local") || h.endsWith(".lan") || h.indexOf('.') < 0) return true;
         if (isV4(h)) {
             int[] o = octets(h);
             if (o == null) return false;
@@ -88,6 +87,9 @@ public final class IP {
             if (s.startsWith("::ffff:")) return isPrivate(s.substring(7));
             return false;
         }
+        /* Host names only after the IP checks: "fd00::1" has no dot either,
+         * and must not be mistaken for a single-label LAN name. */
+        if (h.endsWith(".local") || h.endsWith(".lan") || h.indexOf('.') < 0) return true;
         return false;
     }
 
