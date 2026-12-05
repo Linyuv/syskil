@@ -94,17 +94,18 @@ dependencies {
 val sdkRoot = providers.provider {
     System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: ""
 }
-val androidJar = files(provider {
-    if (sdkRoot.get().isEmpty()) error("ANDROID_HOME is not set")
-    "$sdkRoot.get()/platforms/android-35/android.jar"
-})
+fun androidJar(): File {
+    val root = sdkRoot.get()
+    check(root.isNotEmpty()) { "ANDROID_HOME / ANDROID_SDK_ROOT is not set" }
+    return file("$root/platforms/android-35/android.jar")
+}
 val apiClasses = layout.buildDirectory.dir("xposed-api/classes")
 
 val xposedApi = tasks.register<JavaCompile>("xposedApi") {
     val apiSrc = fileTree("../third_party/lsposed-api-src") { include("**/*.java") }
     val fakeSrc = fileTree("fakesrc") { include("**/*.java") }
     source(apiSrc, fakeSrc)
-    classpath = androidJar
+    classpath = files(project.provider { androidJar() })
     destinationDirectory.set(apiClasses)
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-nowarn", "-proc:none"))
