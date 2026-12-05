@@ -13,7 +13,7 @@ import java.util.Objects;
  *
  * <p>Serialization is a tiny hand written format, one row per byte array:
  * <pre>
- *   version (1) | pkg\0 | flags (1) | cameraLevel (1) |
+ *   version (2) | pkg\0 | flags (2, big endian) | cameraLevel (1) |
  *   micLevel (1) | netLevel (1) | presetId (1) | label\0 | updated (8)
  * </pre>
  * The module never parses JSON on the hot path: a malformed row simply fails
@@ -25,7 +25,7 @@ public final class AppRule implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
 
     /** Bump when the row layout changes; older module builds reject it. */
-    private static final int FORMAT = 1;
+    private static final int FORMAT = 2;
 
     /* Flag bits. Unknown bits are preserved and ignored, which lets newer
      * manager builds add options without breaking an older installed module. */
@@ -45,6 +45,10 @@ public final class AppRule implements java.io.Serializable {
     /** Hook only after the app's own Application.onCreate has run. */
     public static final int FLAG_DEFER_HOOK = 1 << 7;
     public static final int FLAG_RESTRICT_MIC_FOREGROUND = 1 << 8;
+    /** Block root-only network tools the app launches (curl/wget/ping/iptables...). */
+    public static final int FLAG_BLOCK_NET_AS_ROOT = 1 << 9;
+    /** Refuse every su request the app makes (a target with root loses it). */
+    public static final int FLAG_HIDE_SU = 1 << 10;
 
     /** Marker in {@link #level} meaning "process start", i.e. always denied. */
     public static final int LEVEL_ALWAYS = -1;
@@ -109,7 +113,8 @@ public final class AppRule implements java.io.Serializable {
     public boolean isNoOp() {
         return camera == CamMode.OFF && mic == MicMode.OFF && net == NetMode.OFF
                 && (flags & (FLAG_KILL_ON_START | FLAG_BLOCK_OUTPUT
-                | FLAG_RESTRICT_MIC_FOREGROUND)) == 0;
+                | FLAG_RESTRICT_MIC_FOREGROUND | FLAG_BLOCK_NET_AS_ROOT
+                | FLAG_HIDE_SU)) == 0;
     }
 
     /* ------------------------------------------------------------------ */
@@ -171,10 +176,11 @@ public final class AppRule implements java.io.Serializable {
     public byte[] encode() {
         byte[] p = pkg.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] l = label.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        int size = 1 + p.length + 1 + 1 + 1 + 1 + 1 + 1 + l.length + 1 + 8;
+        int size = 1 + p.length + 1 + 2 + 1 + 1 + 1 + 1 + l.length + 1 + 8;
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(size);
         b.put((byte) FORMAT);
         b.put(p).put((byte) 0);
+        b.put((byte) ((flags >>> 8) & 0xFF));
         b.put((byte) (flags & 0xFF));
         b.put(levelByte(camera));
         b.put(levelByte(mic));
@@ -186,13 +192,13 @@ public final class AppRule implements java.io.Serializable {
     }
 
     public static AppRule decode(byte[] data) {
-        if (data == null || data.length < 14) return null;
+        if (data == null || data.length < 15) return null;
         java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(data);
         int format = b.get() & 0xFF;
         if (format != FORMAT) return null;
         String pkg = readCString(b);
         if (pkg == null || pkg.isEmpty()) return null;
-        int flags = b.get() & 0xFF;
+        int flags = ((b.get() & 0xFF) << 8) | (b.get() & 0xFF);
         int cam = CamMode.fromByte(b.get());
         int mic = MicMode.fromByte(b.get());
         int net = NetMode.fromByte(b.get());

@@ -60,6 +60,7 @@ public final class SyskilHook {
         safe("microphone", () -> MicrophoneHooks.install(this));
         safe("network", () -> NetworkHooks.install(this));
         safe("webview", () -> WebViewHooks.install(this));
+        safe("root", () -> RootHooks.install(this));
     }
 
     private void safe(String name, Runnable job) {

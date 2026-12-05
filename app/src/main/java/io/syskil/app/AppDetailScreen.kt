@@ -209,6 +209,25 @@ fun AppDetailScreen(
                 )
             }
 
+            SectionCard(
+                "Root 应用加固",
+                subtitle = "被管控的应用如果自己有 Root 权限，普通拦截会被它绕过；打开下面两项后，它拿 Root 做的事也会被拒绝",
+            ) {
+                ToggleRow(
+                    title = "拦截 Root 网络命令",
+                    subtitle = "它用 su 跑 curl / wget / ping / iptables 之类的联网命令时直接失败",
+                    checked = rule.has(AppRule.FLAG_BLOCK_NET_AS_ROOT),
+                    onChange = { rule = rule.withFlag(AppRule.FLAG_BLOCK_NET_AS_ROOT, it) },
+                )
+                ToggleRow(
+                    title = "拒绝它申请 Root",
+                    subtitle = "它向 Root 管理器申请 su 时被直接拒绝（不影响其它应用的 Root）",
+                    checked = rule.has(AppRule.FLAG_HIDE_SU),
+                    onChange = { rule = rule.withFlag(AppRule.FLAG_HIDE_SU, it) },
+                )
+                Hint("注意：真正的 Root 应用仍能通过内核级手段绕过，这两项只能封住常见做法，不能做到绝对。")
+            }
+
             Button(
                 onClick = { onSave(rule.touch(System.currentTimeMillis())) },
                 enabled = !busy,
