@@ -178,3 +178,10 @@ tasks.register("verifyModuleApk") {
         println("verifyModuleApk: OK (" + apkFile.length() + " bytes)")
     }
 }
+
+/* javac: make sure the Xposed API classes exist before compiling sources. */
+tasks.withType<JavaCompile>().configureEach {
+    if (name.startsWith("compile") && !name.startsWith("compileDebugInstant")) {
+        dependsOn(xposedApi)
+    }
+}
