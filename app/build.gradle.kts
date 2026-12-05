@@ -108,7 +108,7 @@ val moduleOut = layout.buildDirectory.dir("outputs/module")
 
 tasks.register("generateModuleFiles") {
     val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
-    dependsOn("injectXposedManifest")
+    dependsOn("signModuleApk")
     val outDir = moduleOut
     doLast {
         val src = apk.get().asFile
@@ -146,18 +146,34 @@ tasks.register<Zip>("packageModule") {
     destinationDirectory.set(layout.buildDirectory.dir("outputs"))
 }
 
+/* Locate Android build tools through ANDROID_HOME. */
+fun sdkFile(rel: String): File {
+    val sdk = (project.findProperty("sdk.dir") as String?)
+        ?: System.getenv("ANDROID_HOME")
+        ?: System.getenv("ANDROID_SDK_ROOT")
+        ?: error("ANDROID_HOME / ANDROID_SDK_ROOT is not set")
+    return file("$sdk/$rel")
+}
+
+/** Runs a command, fails the task with its output on a non-zero exit. */
+fun exec(cmd: List<String>) {
+    val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
+    val out = p.inputStream.bufferedReader().readText()
+    check(p.waitFor() == 0) { cmd.first() + " failed:
+" + out }
+}
+
 /*
  * LSPosed manifest layout. AGP folds assets/META-INF into the signed manifest
- * and DROPS java_init.list, so the files are kept outside assets and injected
- * into the finished APK below (coexist with AGP 8/9, no packaging API needed).
+ * and DROPS java_init.list, so the files live outside assets and are injected
+ * into the built APK: sign (AGP) -> inject -> zipalign -> re-sign -> verify.
+ * This is the standard LSPosed/magisk-module template flow (Android Studio
+ * plugins do the same with a custom keystore).
  */
 val xposedManifestSrc = layout.projectDirectory.dir("src/main/module-manifest")
 
-/* Must also run after installDebug; otherwise the installer could see an
- * APK without the Xposed manifest between assembleDebug and this task. */
 tasks.register("injectXposedManifest") {
     dependsOn("assembleDebug")
-    mustRunAfter("installDebug")
     val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
     val manifestDir = xposedManifestSrc
     doLast {
@@ -165,18 +181,16 @@ tasks.register("injectXposedManifest") {
         val entries = manifestDir.asFile.walkTopDown().filter { it.isFile }.associateBy {
             it.relativeTo(manifestDir.asFile).path.replace(File.separatorChar, '/')
         }
-        /* `jar uf` needs a leading META-INF/MANIFEST.MF to know the update
-         * target and silently writes nothing here, so rewrite the zip: stream
-         * every entry through, then append the Xposed manifest files. */
+        /* `jar uf` needs a leading META-INF/MANIFEST.MF and silently writes
+         * nothing for an APK, so rewrite the zip entry by entry. This strips
+         * AGP's signatures (v1/v2 covers do not survive a rewrite), hence the
+         * re-sign below. */
         val tmp = File(apk.parentFile, apk.name + ".injected")
         ZipFile(apk).use { zin ->
             ZipOutputStream(tmp.outputStream().buffered()).use { zout ->
                 for (e in zin.entries()) {
                     if (entries.containsKey(e.name)) continue
-                    zout.putNextEntry(ZipEntry(e.name).apply {
-                        time = e.time
-                        if (e.comment != null) comment = e.comment
-                    })
+                    zout.putNextEntry(ZipEntry(e.name).apply { time = e.time })
                     if (!e.isDirectory) zin.getInputStream(e).use { it.copyTo(zout) }
                     zout.closeEntry()
                 }
@@ -194,18 +208,55 @@ tasks.register("injectXposedManifest") {
     }
 }
 
-tasks.register("verifyModuleApk") {
+/* zipalign + apksigner, the same steps the LSPosed module templates run.
+ * Uses the standard debug key unless -Psyskil.keystore is given. */
+tasks.register("signModuleApk") {
     dependsOn("injectXposedManifest")
+    val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+    /* debug.keystore is created by AGP/Android Studio on first debug build
+     * (in ~/.android); on CI the workflow generates it if absent. */
+    val store = releaseKeystore?.let { file(it) }
+        ?: File(System.getenv("ANDROID_USER_HOME") ?: File(System.getProperty("user.home"), ".android").absolutePath,
+            "debug.keystore")
+    val isDebugKey = releaseKeystore == null
+    val storePass = (project.findProperty("syskil.storePassword") as String?)
+        ?: System.getenv("SYSKIL_STORE_PASSWORD") ?: if (isDebugKey) "android" else ""
+    val keyAlias = (project.findProperty("syskil.keyAlias") as String?)
+        ?: System.getenv("SYSKIL_KEY_ALIAS") ?: if (isDebugKey) "androiddebugkey" else ""
+    val keyPass = (project.findProperty("syskil.keyPassword") as String?)
+        ?: System.getenv("SYSKIL_KEY_PASSWORD") ?: storePass
+    doLast {
+        val apk = apkFile.get().asFile
+        check(store.exists()) { "signing key not found: $store" }
+        val aligned = File(apk.parentFile, apk.name + ".aligned")
+        exec(listOf(sdkFile("build-tools/37.0.0/zipalign").absolutePath, "-f", "4",
+            apk.absolutePath, aligned.absolutePath))
+        aligned.copyTo(apk, overwrite = true)
+        aligned.delete()
+        exec(listOf(sdkFile("build-tools/37.0.0/apksigner").absolutePath, "sign",
+            "--ks", store.absolutePath, "--ks-key-alias", keyAlias,
+            "--ks-pass", "pass:$storePass", "--key-pass", "pass:$keyPass",
+            apk.absolutePath))
+    }
+}
+
+tasks.register("verifyModuleApk") {
+    dependsOn("signModuleApk")
     doLast {
         val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
+        var hasV1 = false
         ZipFile(apkFile).use { zf ->
             val names = zf.entries().toList().map { it.name }
             check(names.contains("META-INF/xposed/java_init.list")) { "missing META-INF/xposed/java_init.list" }
-            val init = zf.getInputStream(zf.getEntry("META-INF/xposed/java_init.list")).readBytes().toString(Charsets.UTF_8)
-            check(init.contains("io.syskil.module.SyskilInit")) { "java_init.list points at the wrong class: " + init }
+            val init = zf.getInputStream(zf.getEntry("META-INF/xposed/java_init.list"))
+                .readBytes().toString(Charsets.UTF_8)
+            check(init.contains("io.syskil.module.SyskilInit")) { "java_init.list points at the wrong class: $init" }
             check(names.contains("classes.dex")) { "missing classes.dex" }
             check(names.none { it.startsWith("de/robv/android/xposed/") }) { "Xposed API leaked into the APK" }
+            hasV1 = names.any { it.endsWith(".RSA") || it.endsWith(".EC") || it.endsWith(".DSA") }
         }
-        println("verifyModuleApk: OK (" + apkFile.length() + " bytes)")
+        check(hasV1) { "APK is missing its v1 signature" }
+        exec(listOf(sdkFile("build-tools/37.0.0/apksigner").absolutePath, "verify", apkFile.absolutePath))
+        println("verifyModuleApk: OK, signed and Xposed-ready (${apkFile.length()} bytes)")
     }
 }
