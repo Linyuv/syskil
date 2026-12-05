@@ -1,4 +1,6 @@
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
@@ -151,17 +153,44 @@ tasks.register<Zip>("packageModule") {
  */
 val xposedManifestSrc = layout.projectDirectory.dir("src/main/module-manifest")
 
+/* Must also run after installDebug; otherwise the installer could see an
+ * APK without the Xposed manifest between assembleDebug and this task. */
 tasks.register("injectXposedManifest") {
     dependsOn("assembleDebug")
+    mustRunAfter("installDebug")
     val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
     val manifestDir = xposedManifestSrc
     doLast {
         val apk = apkFile.get().asFile
-        val add = mutableListOf<File>()
-        manifestDir.asFile.walkTopDown().filter { it.isFile }.forEach { add.add(it) }
-        Runtime.getRuntime().exec(arrayOf(
-            System.getProperty("java.home") + "/bin/jar", "uf", apk.absolutePath,
-        ) + add.map { it.absolutePath }.toTypedArray()).waitFor()
+        val entries = manifestDir.asFile.walkTopDown().filter { it.isFile }.associateBy {
+            it.relativeTo(manifestDir.asFile).path.replace(File.separatorChar, '/')
+        }
+        /* `jar uf` needs a leading META-INF/MANIFEST.MF to know the update
+         * target and silently writes nothing here, so rewrite the zip: stream
+         * every entry through, then append the Xposed manifest files. */
+        val tmp = File(apk.parentFile, apk.name + ".injected")
+        ZipFile(apk).use { zin ->
+            ZipOutputStream(tmp.outputStream().buffered()).use { zout ->
+                for (e in zin.entries()) {
+                    if (entries.containsKey(e.name)) continue
+                    zout.putNextEntry(ZipEntry(e.name).apply {
+                        time = e.time
+                        if (e.comment != null) comment = e.comment
+                    })
+                    if (!e.isDirectory) zin.getInputStream(e).use { it.copyTo(zout) }
+                    zout.closeEntry()
+                }
+                for ((name, f) in entries) {
+                    zout.putNextEntry(ZipEntry(name).apply { time = f.lastModified() })
+                    f.inputStream().use { it.copyTo(zout) }
+                    zout.closeEntry()
+                }
+            }
+        }
+        if (!tmp.renameTo(apk) && apk.exists()) {
+            tmp.copyTo(apk, overwrite = true)
+            tmp.delete()
+        }
     }
 }
 
