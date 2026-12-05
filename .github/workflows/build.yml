@@ -54,6 +54,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon --console=plain testDebugUnitTest
 
+      - name: DEBUG api dir
+        run: find app/build/xposed-api -name "*.class" | head -5; find app/build/xposed-api -name "*.class" | wc -l
+
       - name: Build APK + module zip
         run: ./gradlew --no-daemon --console=plain assembleDebug verifyModuleApk packageModule
 
