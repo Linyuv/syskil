@@ -1,0 +1,14 @@
+# Gradle / Kotlin
+.gradle/
+build/
+app/build/
+.kotlin/
+*.iml
+.idea/
+# Local SDK path (never commit; CI sets ANDROID_HOME)
+local.properties
+# Build outputs
+*.apk
+*.aab
+*.keystore
+*.jks

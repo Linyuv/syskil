@@ -1,0 +1,1 @@
+package io.github.libxposed.api; public interface XposedInterface { int API = 101; interface Hooker {} interface AfterHookCallback {} interface BeforeHookCallback {} interface MethodUnhooker extends Hooker {} }

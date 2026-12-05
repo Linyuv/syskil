@@ -1,0 +1,1 @@
+package org.lsposed.lspd.nativebridge; public class ResourcesHook { public static void makeInheritable(Class<?> c){ } public static ClassLoader buildDummyClassLoader(ClassLoader p, String a, String b){ return null; } }

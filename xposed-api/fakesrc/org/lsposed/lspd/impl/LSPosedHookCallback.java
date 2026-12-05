@@ -1,0 +1,1 @@
+package org.lsposed.lspd.impl; import java.lang.reflect.Executable; public class LSPosedHookCallback<T extends Executable> { public java.lang.reflect.Member method; public Object thisObject; public Object[] args; public Object result; public Throwable throwable; public boolean isSkipped; }

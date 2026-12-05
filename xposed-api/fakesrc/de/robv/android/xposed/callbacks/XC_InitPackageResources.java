@@ -1,0 +1,1 @@
+package de.robv.android.xposed.callbacks; public abstract class XC_InitPackageResources extends XCallback { public static class InitPackageResourcesParam extends XCallback.Param { public InitPackageResourcesParam(){ super(); } } }

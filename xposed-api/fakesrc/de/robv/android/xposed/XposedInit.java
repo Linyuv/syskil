@@ -1,0 +1,1 @@
+package de.robv.android.xposed; public class XposedInit { public static boolean startsSystemServer; public static boolean disableResources; }

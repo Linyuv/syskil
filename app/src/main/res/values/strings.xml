@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Syskil</string>
+    <string name="xposed_description">系统级 摄像头 / 麦克风 / 网络 管控（LSPosed 模块 + Root）</string>
+</resources>

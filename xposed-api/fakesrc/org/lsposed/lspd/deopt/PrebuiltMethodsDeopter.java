@@ -1,0 +1,1 @@
+package org.lsposed.lspd.deopt; public class PrebuiltMethodsDeopter { public static void deoptMethods(String p, ClassLoader cl){ } }
