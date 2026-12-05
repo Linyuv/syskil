@@ -14,4 +14,3 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Syskil"
 include(":app")
-include(":xposed-api")
