@@ -21,7 +21,7 @@ val androidJar = providers.provider {
         ?: System.getenv("ANDROID_HOME")
         ?: System.getenv("ANDROID_SDK_ROOT")
         ?: error("ANDROID_HOME / ANDROID_SDK_ROOT is not set")
-    file("$sdk/platforms/android-37/android.jar")
+    file("$sdk/platforms/android-37.0/android.jar")
 }
 
 dependencies {
