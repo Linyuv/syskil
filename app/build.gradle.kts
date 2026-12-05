@@ -159,8 +159,7 @@ fun sdkFile(rel: String): File {
 fun exec(cmd: List<String>) {
     val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
     val out = p.inputStream.bufferedReader().readText()
-    check(p.waitFor() == 0) { cmd.first() + " failed:
-" + out }
+    check(p.waitFor() == 0) { cmd.first() + " failed with output: " + out }
 }
 
 /*
