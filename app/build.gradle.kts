@@ -76,6 +76,9 @@ android {
     /* Xposed module manifest, packaged into the APK itself so LSPosed can
      * install the APK directly without the Magisk zip. */
     sourceSets["main"].assets.srcDirs("src/main/assets")
+    /* Xposed manifests are injected into the APK by the LSPosed plugin below;
+     * keeping them under assets/ would let AGP fold META-INF into a signed
+     * manifest and drop java_init.list. */
 }
 
 dependencies {
@@ -103,7 +106,7 @@ val moduleOut = layout.buildDirectory.dir("outputs/module")
 
 tasks.register("generateModuleFiles") {
     val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
-    dependsOn("assembleDebug")
+    dependsOn("injectXposedManifest")
     val outDir = moduleOut
     doLast {
         val src = apk.get().asFile
@@ -141,13 +144,36 @@ tasks.register<Zip>("packageModule") {
     destinationDirectory.set(layout.buildDirectory.dir("outputs"))
 }
 
+/*
+ * LSPosed manifest layout. AGP folds assets/META-INF into the signed manifest
+ * and DROPS java_init.list, so the files are kept outside assets and injected
+ * into the finished APK below (coexist with AGP 8/9, no packaging API needed).
+ */
+val xposedManifestSrc = layout.projectDirectory.dir("src/main/module-manifest")
+
+tasks.register("injectXposedManifest") {
+    dependsOn("injectXposedManifest")
+    val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+    val manifestDir = xposedManifestSrc
+    doLast {
+        val apk = apkFile.get().asFile
+        val add = mutableListOf<File>()
+        manifestDir.asFile.walkTopDown().filter { it.isFile }.forEach { add.add(it) }
+        Runtime.getRuntime().exec(arrayOf(
+            System.getProperty("java.home") + "/bin/jar", "uf", apk.absolutePath,
+        ) + add.map { it.absolutePath }.toTypedArray()).waitFor()
+    }
+}
+
 tasks.register("verifyModuleApk") {
-    dependsOn("assembleDebug")
+    dependsOn("injectXposedManifest")
     doLast {
         val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk").get().asFile
         ZipFile(apkFile).use { zf ->
             val names = zf.entries().toList().map { it.name }
             check(names.contains("META-INF/xposed/java_init.list")) { "missing META-INF/xposed/java_init.list" }
+            val init = zf.getInputStream(zf.getEntry("META-INF/xposed/java_init.list")).readBytes().toString(Charsets.UTF_8)
+            check(init.contains("io.syskil.module.SyskilInit")) { "java_init.list points at the wrong class: " + init }
             check(names.contains("classes.dex")) { "missing classes.dex" }
             check(names.none { it.startsWith("de/robv/android/xposed/") }) { "Xposed API leaked into the APK" }
         }

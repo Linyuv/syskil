@@ -53,7 +53,7 @@ jobs:
         run: ./gradlew --no-daemon --console=plain testDebugUnitTest
 
       - name: Assemble app + package Magisk/LSPosed module
-        run: ./gradlew --no-daemon --console=plain assembleDebug packageModule verifyModuleApk
+        run: ./gradlew --no-daemon --console=plain verifyModuleApk packageModule
 
       - name: Collect artifacts
         run: |
