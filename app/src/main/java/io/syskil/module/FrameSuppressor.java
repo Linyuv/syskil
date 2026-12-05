@@ -53,13 +53,13 @@ final class FrameSuppressor {
         };
         for (String m : new String[]{"acquireNextImage", "acquireLatestImage"}) {
             try {
-                XposedBridge.hookAllMethods(reader, m, blacken);
+                SyskilHook.hookAll(host, reader, m, blacken);
             } catch (Throwable ignored) {
             }
         }
         try {
             Class<?> camera = Class.forName("android.hardware.Camera", false, ClassLoader.getSystemClassLoader());
-            XposedBridge.hookAllMethods(camera, "setPreviewCallback", new XC_MethodHook() {
+            SyskilHook.hookAll(host, camera, "setPreviewCallback", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (!blackFrames(host) || param.args.length != 1) return;

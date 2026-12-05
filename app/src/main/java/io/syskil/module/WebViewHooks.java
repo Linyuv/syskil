@@ -49,7 +49,7 @@ public final class WebViewHooks {
         for (String m : new String[]{"loadUrl", "loadData", "loadDataWithBaseURL",
                 "postUrl", "evaluateJavascript"}) {
             try {
-                XposedBridge.hookAllMethods(web, m, refuse);
+                SyskilHook.hookAll(host, web, m, refuse);
             } catch (Throwable ignored) {
             }
         }

@@ -74,19 +74,19 @@ public final class CameraHooks {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(manager, "openCamera", new XC_MethodHook() {
+            SyskilHook.hookAll(host, manager, "openCamera", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     AppRule r = host.rule();
                     if (r == null || !r.isEnabled() || r.camera == CamMode.OFF) return;
-                    int action = decide(host, r);
+                    int action = decide(r);
                     if (action == CamMode.OFF) return; // BLACK/REPLACE: let it open
                     int callbackIndex = findCallbackIndex(param);
                     Object callback = callbackIndex >= 0 ? param.args[callbackIndex] : null;
                     if (!(callback instanceof CameraDevice.StateCallback)) return;
                     if (action == CamMode.THROW) {
                         SyskilLog.i(host.pkg() + ": camera2 openCamera -> THROW");
-                        param.setThrowable(new SecurityException(
+                        SyskilHook.fail(param, new SecurityException(
                                 "camera access denied by Syskil"));
                         return;
                     }
@@ -113,7 +113,7 @@ public final class CameraHooks {
     }
 
     /** The effective mode for the next camera open. */
-    static int decide(SyskilHook host, AppRule r) {
+    static int decide(AppRule r) {
         if (!r.isEnabled()) return CamMode.OFF;
         if (r.camera == AppRule.LEVEL_NEVER) return CamMode.OFF;
         if (r.camera == AppRule.LEVEL_ALWAYS) return CamMode.DENY;
@@ -228,12 +228,12 @@ public final class CameraHooks {
             return;
         }
         try {
-            XposedBridge.hookAllMethods(camera, "open", new XC_MethodHook() {
+            SyskilHook.hookAll(host, camera, "open", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     AppRule r = host.rule();
                     if (r == null || !r.isEnabled() || param.getThrowable() != null) return;
-                    int action = decide(host, r);
+                    int action = decide(r);
                     if (action == CamMode.OFF) return;
                     Camera cam = (Camera) param.getResult();
                     if (cam == null) return;
@@ -244,12 +244,12 @@ public final class CameraHooks {
                     SyskilLog.i(host.pkg() + ": Camera.open -> " + CamMode.name(action));
                     if (action == CamMode.THROW) {
                         param.setResult(null);
-                        param.setThrowable(new RuntimeException("Fail to connect to camera service"));
+                        SyskilHook.fail(param, new RuntimeException("Fail to connect to camera service"));
                     } else {
                         /* Denied: same exception the framework raises when the
                          * camera hardware cannot be connected. */
                         param.setResult(null);
-                        param.setThrowable(new RuntimeException("Fail to connect to camera service"));
+                        SyskilHook.fail(param, new RuntimeException("Fail to connect to camera service"));
                     }
                 }
             });

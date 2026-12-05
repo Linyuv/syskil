@@ -57,7 +57,7 @@ public final class MicrophoneHooks {
             return;
         }
         try {
-            XposedBridge.hookAllConstructors(record, new XC_MethodHook() {
+            SyskilHook.hookAllConstructors(host, record, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     AppRule r = host.rule();
@@ -85,7 +85,7 @@ public final class MicrophoneHooks {
         /* read(): in SILENCE mode zero every buffer but keep the blocking
          * behaviour and return value the framework produced. */
         try {
-            XposedBridge.hookAllMethods(record, "read", new XC_MethodHook() {
+            SyskilHook.hookAll(host, record, "read", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!Decisions.micSilenced(host)) return;
@@ -112,7 +112,7 @@ public final class MicrophoneHooks {
             return;
         }
         try {
-            XposedBridge.hookAllConstructors(recorder, new XC_MethodHook() {
+            SyskilHook.hookAllConstructors(host, recorder, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     AppRule r = host.rule();
@@ -125,7 +125,7 @@ public final class MicrophoneHooks {
                     }
                     if (mode == MicMode.DENY) {
                         SyskilLog.i(host.pkg() + ": MediaRecorder -> IllegalStateException");
-                        param.setThrowable(new IllegalStateException(
+                        SyskilHook.fail(param, new IllegalStateException(
                                 "MediaRecorder: failed to initialise (no audio device)"));
                     }
                 }

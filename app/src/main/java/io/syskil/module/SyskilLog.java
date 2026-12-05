@@ -2,7 +2,6 @@ package io.syskil.module;
 
 import android.util.Log;
 
-import de.robv.android.xposed.XposedBridge;
 
 /**
  * Tiny logger. Never throws, and drops the stack-allocating Log call when the
@@ -28,7 +27,7 @@ public final class SyskilLog {
         } catch (Throwable ignored) {
         }
         try {
-            XposedBridge.log(SyskilInit.TAG + ": " + msg);
+            SyskilHook.log(SyskilInit.TAG + ": " + msg);
         } catch (Throwable ignored) {
         }
     }
@@ -39,7 +38,7 @@ public final class SyskilLog {
         } catch (Throwable ignored) {
         }
         try {
-            XposedBridge.log(SyskilInit.TAG + " W: " + msg);
+            SyskilHook.log(SyskilInit.TAG + " W: " + msg);
         } catch (Throwable ignored) {
         }
     }

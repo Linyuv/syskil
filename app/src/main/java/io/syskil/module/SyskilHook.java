@@ -122,6 +122,75 @@ public final class SyskilHook {
     /* Reflection helpers (vendor ROMs rename and move things)             */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Hooks {@code Application.onCreate} for the module bootstrap. Same
+     * failure-isolation rules as {@link #hookAll}.
+     */
+    static void hookOnCreate(Class<?> app, de.robv.android.xposed.XC_MethodHook cb) {
+        try {
+            de.robv.android.xposed.XposedHelpers.findAndHookMethod(app, "onCreate", cb);
+        } catch (Throwable t) {
+            SyskilLog.w("cannot hook Application.onCreate: " + t);
+        }
+    }
+
+    /**
+     * Makes a hook throw {@code t} from the hooked method. LSPosed 1.9 moved
+     * {@code MethodHookParam} to XCallback.Param and delivers exceptions via
+     * {@code throwable}; {@code setThrowable} is only a convenience. Setting
+     * the field keeps every framework version happy.
+     */
+    static void fail(de.robv.android.xposed.XC_MethodHook.MethodHookParam param, Throwable t) {
+        try {
+            param.setThrowable(t);
+        } catch (Throwable ignored) {
+        }
+        param.throwable = t;
+    }
+
+    /** {@code XposedBridge.log} that never propagates. */
+    static void log(String line) {
+        try {
+            de.robv.android.xposed.XposedBridge.log(line);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * {@code XposedBridge.hookAllMethods} throws when the method is absent
+     * (some vendor ROMs drop {@code readNative}, some apps cannot load a
+     * class). A module must degrade per hook point instead of failing the
+     * whole group, so every install path goes through here.
+     *
+     * @return number of method variants actually hooked (0 when absent)
+     */
+    static int hookAll(SyskilHook host, Class<?> clazz, String method,
+                       de.robv.android.xposed.XC_MethodHook callback) {
+        try {
+            java.util.Set<de.robv.android.xposed.XC_MethodHook.Unhook> s =
+                    de.robv.android.xposed.XposedBridge.hookAllMethods(clazz, method, callback);
+            return s == null ? 0 : s.size();
+        } catch (Throwable t) {
+            SyskilLog.d((host == null ? "?" : host.pkg()) + ": no " + clazz.getSimpleName()
+                    + "." + method + " (" + t + ")");
+            return 0;
+        }
+    }
+
+    /** Failure-isolated {@code hookAllConstructors}. */
+    static int hookAllConstructors(SyskilHook host, Class<?> clazz,
+                                   de.robv.android.xposed.XC_MethodHook callback) {
+        try {
+            java.util.Set<de.robv.android.xposed.XC_MethodHook.Unhook> s =
+                    de.robv.android.xposed.XposedBridge.hookAllConstructors(clazz, callback);
+            return s == null ? 0 : s.size();
+        } catch (Throwable t) {
+            SyskilLog.d((host == null ? "?" : host.pkg()) + ": no " + clazz.getSimpleName()
+                    + " ctor (" + t + ")");
+            return 0;
+        }
+    }
+
     static Object getField(Object target, String name) {
         if (target == null) return null;
         try {

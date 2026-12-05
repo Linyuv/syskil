@@ -5,7 +5,6 @@ import android.app.AndroidAppHelper;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.IXposedHookZygoteInit;
 import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
@@ -36,7 +35,7 @@ public final class SyskilInit implements IXposedHookLoadPackage, IXposedHookZygo
         if ("android".equals(lpparam.packageName)) return;
         try {
             Class<?> app = XposedHelpers.findClass("android.app.Application", lpparam.classLoader);
-            XposedHelpers.findAndHookMethod(app, "onCreate", new XC_MethodHook() {
+            SyskilHook.hookOnCreate(app, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     try {

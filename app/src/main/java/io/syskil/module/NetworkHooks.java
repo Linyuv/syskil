@@ -84,11 +84,11 @@ public final class NetworkHooks {
                 String hostName = addressHost(param.args[0]);
                 if (!blocked(hostName)) return;
                 SyskilLog.i(host.pkg() + ": tcp " + hostName + " -> blocked");
-                param.setThrowable(new IOException("Network is unreachable (blocked by Syskil)"));
+                SyskilHook.fail(param, new IOException("Network is unreachable (blocked by Syskil)"));
             }
         };
         try {
-            XposedBridge.hookAllMethods(socket, "connect", onConnect);
+            SyskilHook.hookAll(host, socket, "connect", onConnect);
         } catch (Throwable t) {
             SyskilLog.w(host.pkg() + ": Socket.connect hook failed: " + t);
         }
@@ -97,7 +97,7 @@ public final class NetworkHooks {
          * still socket based, but a conservative extra guard on URL is cheap. */
         try {
             Class<?> url = Class.forName("java.net.URL", false, ClassLoader.getSystemClassLoader());
-            XposedBridge.hookAllMethods(url, "openConnection", new XC_MethodHook() {
+            SyskilHook.hookAll(host, url, "openConnection", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (param.args.length > 0) return; // explicit Proxy goes through Socket anyway
@@ -109,7 +109,7 @@ public final class NetworkHooks {
                     }
                     if (!blockedForUrl(h)) return;
                     SyskilLog.i(host.pkg() + ": URL.openConnection " + h + " -> blocked");
-                    param.setThrowable(new IOException("Network is unreachable (blocked by Syskil)"));
+                    SyskilHook.fail(param, new IOException("Network is unreachable (blocked by Syskil)"));
                 }
             });
         } catch (Throwable t) {
@@ -159,12 +159,12 @@ public final class NetworkHooks {
                 }
                 if (name == null || io.syskil.core.IP.isV4(name) || io.syskil.core.IP.isV6(name)) return;
                 SyskilLog.i(host.pkg() + ": DNS " + name + " -> blocked");
-                param.setThrowable(new java.net.UnknownHostException(name));
+                SyskilHook.fail(param, new java.net.UnknownHostException(name));
             }
         };
         for (String m : new String[]{"getByName", "getAllByName", "getAllByNameOnNet", "getByNameOnNet"}) {
             try {
-                XposedBridge.hookAllMethods(inet, m, onLookup);
+                SyskilHook.hookAll(host, inet, m, onLookup);
             } catch (Throwable ignored) {
             }
         }
@@ -172,14 +172,14 @@ public final class NetworkHooks {
          * that go straight to libcore. */
         try {
             Class<?> addresses = Class.forName("libcore.io.InetAddresses", false, ClassLoader.getSystemClassLoader());
-            XposedBridge.hookAllMethods(addresses, "lookupAllHostAddr", new XC_MethodHook() {
+            SyskilHook.hookAll(host, addresses, "lookupAllHostAddr", new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (param.args.length == 0) return;
                     AppRule r = host.rule();
                     if (!Policy.dnsBlocked(r)) return;
                     SyskilLog.i(host.pkg() + ": DNS lookup -> blocked");
-                    param.setThrowable(new java.net.UnknownHostException(
+                    SyskilHook.fail(param, new java.net.UnknownHostException(
                             String.valueOf(param.args[0])));
                 }
             });
@@ -212,12 +212,12 @@ public final class NetworkHooks {
                 }
                 if (!blocked(ip)) return;
                 SyskilLog.i(host.pkg() + ": udp " + ip + " -> blocked");
-                param.setThrowable(new java.net.SocketException("Network is unreachable (blocked by Syskil)"));
+                SyskilHook.fail(param, new java.net.SocketException("Network is unreachable (blocked by Syskil)"));
             }
         };
         for (String m : new String[]{"send", "connect"}) {
             try {
-                XposedBridge.hookAllMethods(datagram, m, onAddr);
+                SyskilHook.hookAll(host, datagram, m, onAddr);
             } catch (Throwable ignored) {
             }
         }
