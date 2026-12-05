@@ -102,16 +102,17 @@ fun androidJar(): File {
 val apiClasses = layout.buildDirectory.dir("xposed-api/classes")
 
 val xposedApi = tasks.register<JavaCompile>("xposedApi") {
+    /* Plain javac instead of a java source set: Gradle 9 compiles java
+     * sources without the Android platform on the classpath, so android.jar
+     * has to be supplied explicitly. Fakes are filtered out afterwards. */
     val apiSrc = fileTree("../third_party/lsposed-api-src") { include("**/*.java") }
     val fakeSrc = fileTree("fakesrc") { include("**/*.java") }
     source(apiSrc, fakeSrc)
     classpath = files(project.provider { androidJar() })
-    // Bypass Gradle 9 incremental-analysis format incompatible with a reused dir.
-    outputs.upToDateWhen { false }
+    destinationDirectory.set(apiClasses)
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-nowarn", "-proc:none"))
     doLast {
-        // Drop the fakes and keep only what a module can reference.
         val keep = listOf("de/robv/", "android/app/AndroidAppHelper")
         apiClasses.get().asFile.walkTopDown().filter { it.isFile }.forEach { f ->
             val rel = f.relativeTo(apiClasses.get().asFile).invariantSeparatorsPath
