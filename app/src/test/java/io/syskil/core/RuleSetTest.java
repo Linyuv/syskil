@@ -57,10 +57,12 @@ public class RuleSetTest {
         RuleSet back = RuleSet.decode(rs.encode());
         assertEquals(2, back.size());
         assertEquals(CamMode.DENY, back.get("a").camera);
-        // Insertion order is stable across encode/decode.
+        /* A replaced row is appended, so the edited app moves to the end of
+         * the list: this keeps the manager UI predictable ("最近修改的在上"),
+         * and the module only does lookups by package, never by index. */
         java.util.List<String> order = new java.util.ArrayList<>();
         for (AppRule r : back.rules()) order.add(r.pkg);
-        assertEquals(java.util.Arrays.asList("a", "b"), order);
+        assertEquals(java.util.Arrays.asList("b", "a"), order);
     }
 
     @Test
