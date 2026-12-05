@@ -24,13 +24,17 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+        # Ubuntus runners ship a full SDK (ANDROID_HOME). Only add the one
+        # platform we build against; build-tools are resolved by AGP itself,
+        # which avoids sdkmanager downloading a full toolchain on every run.
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
-          # compileSdk 36: supported by AGP 9.4.1. build-tools come from AGP.
-          sdkmanager --install "platforms;android-36" "platform-tools"
-          yes | sdkmanager --licenses >/dev/null || true
+          echo "sdk root: $ANDROID_SDK_ROOT"
+          ls "$ANDROID_SDK_ROOT/platforms" || true
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" >/dev/null
 
       - name: Gradle cache
         uses: actions/cache@v4
@@ -42,13 +46,13 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
 
       - name: API check (xposed-api compiles from vendored sources)
-        run: ./gradlew --no-daemon :xposed-api:build
+        run: ./gradlew --no-daemon --console=plain :xposed-api:build
 
       - name: Unit tests (rule format + policy)
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain testDebugUnitTest
 
       - name: Assemble app + package Magisk/LSPosed module
-        run: ./gradlew --no-daemon assembleDebug packageModule verifyModuleApk
+        run: ./gradlew --no-daemon --console=plain assembleDebug packageModule verifyModuleApk
 
       - name: Collect artifacts
         run: |
