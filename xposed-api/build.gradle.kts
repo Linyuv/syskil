@@ -41,10 +41,18 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 /* Ship only what a module can call: de.robv.* and AndroidAppHelper. The
- * fakes in fakesrc are compiled into the same classes dir, so the jar filters
- * them by package. */
-configure<Jar> {
+ * fakes in fakesrc compile into the same classes dir, so the jar filters them
+ * by package. One jar replaces java.`s default one. */
+val apiJar = tasks.register<Jar>("apiJar") {
+    dependsOn(tasks.named("classes"))
     archiveBaseName.set("lsposed-api")
-    include("de/robv/**")
-    include("android/app/AndroidAppHelper*")
+    from(layout.buildDirectory.dir("classes/java/main")) {
+        include("de/robv/**")
+        include("android/app/AndroidAppHelper*")
+    }
+}
+
+artifacts {
+    add("apiElements", apiJar.flatMap { it.archiveFile }) { builtBy(apiJar) }
+    add("runtimeElements", apiJar.flatMap { it.archiveFile }) { builtBy(apiJar) }
 }
