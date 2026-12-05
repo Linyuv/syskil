@@ -106,7 +106,8 @@ val xposedApi = tasks.register<JavaCompile>("xposedApi") {
     val fakeSrc = fileTree("fakesrc") { include("**/*.java") }
     source(apiSrc, fakeSrc)
     classpath = files(project.provider { androidJar() })
-    destinationDirectory.set(apiClasses)
+    // Bypass Gradle 9 incremental-analysis format incompatible with a reused dir.
+    outputs.upToDateWhen { false }
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-nowarn", "-proc:none"))
     doLast {
