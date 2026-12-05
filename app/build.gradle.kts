@@ -152,7 +152,7 @@ tasks.register<Zip>("packageModule") {
 val xposedManifestSrc = layout.projectDirectory.dir("src/main/module-manifest")
 
 tasks.register("injectXposedManifest") {
-    dependsOn("injectXposedManifest")
+    dependsOn("assembleDebug")
     val apkFile = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
     val manifestDir = xposedManifestSrc
     doLast {
