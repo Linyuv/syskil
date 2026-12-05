@@ -34,7 +34,7 @@ jobs:
           echo "sdk root: $ANDROID_SDK_ROOT"
           ls "$ANDROID_SDK_ROOT/platforms" || true
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" >/dev/null
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37" >/dev/null
 
       - name: Gradle cache
         uses: actions/cache@v4

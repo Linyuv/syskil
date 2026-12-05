@@ -23,7 +23,7 @@ val releaseKeystore = (project.findProperty("syskil.keystore") as String?)
 android {
     namespace = "io.syskil"
     compileSdk {
-        version = release(36)
+        version = release(37)
     }
     defaultConfig {
         applicationId = "io.syskil"
