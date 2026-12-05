@@ -133,9 +133,12 @@ tasks.register("generateModuleFiles") {
         xposed.resolve("scope.list").writeText(xposedScope.joinToString("\n") + "\n")
         val riru = out.resolve("meta-inf/com/google/android").apply { mkdirs() }
         riru.resolve("xposed_init").writeText("$xposedInit\n")
-        val script = file("src/main/assets/script/post-fs-data.sh").readText()
-        out.resolve("post-fs-data.sh").writeText(script)
-        out.resolve("post-fs-data.sh").setExecutable(true)
+        /* Boot hook + Magisk/KernelSU installer. customize.sh installs
+         * module.apk so flashing the zip is all the user has to do. */
+        for (name in listOf("post-fs-data.sh", "customize.sh")) {
+            file("src/main/assets/script/" + name).copyTo(out.resolve(name), overwrite = true)
+            out.resolve(name).setExecutable(true)
+        }
     }
 }
 
