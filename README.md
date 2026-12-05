@@ -60,14 +60,25 @@ app/src/main/java/io/syskil/
 
 ## 构建
 
-需要 JDK 17、Android SDK（compileSdk 37、build-tools 37.0.0）。
+需要 JDK 17、Android SDK（compileSdk 37 / API 37.0）。
+
+**不要在本机直接跑 Gradle 做 Android 编译**：本项目开发时在一台 1GB 内存的机器上，本地编译直接把它 OOM 到失联。请用 GitHub Actions（仓库已带 `.github/workflows/build.yml`，push 到 main 或手动 Run workflow 即可），产物在 Actions → 该次运行 → Artifacts：
+
+- `syskil-1.0.0-debug.apk`：可直接安装，同时是 Xposed 模块
+- `syskil-1.0.0.zip`：Magisk / KernelSU / LSPosed 管理器可刷入
+
+任务含义：
 
 ```bash
-./gradlew assembleDebug        # 产出 app/build/outputs/apk/debug/app-debug.apk
-./gradlew packageModule        # 产出 app/build/outputs/syskil-1.0.0.zip（Magisk/KernelSU/LSPosed 可刷）
-./gradlew verifyModuleApk      # 检查 APK 里带了 META-INF/xposed/java_init.list
-./gradlew test                 # 规则格式 + 策略单元测试
+./gradlew verifyModuleApk    # assembleDebug → 注入 META-INF/xposed → zipalign → 重签 → 校验
+./gradlew packageModule      # 生成 syskil-1.0.0.zip
+./gradlew testDebugUnitTest  # 规则格式 + 策略单元测试（25 个）
 ```
+
+> 为什么签名步骤看起来绕：AGP 会把 `assets/META-INF` 合并进签名清单并丢掉
+> `java_init.list`，所以模块清单放在 `app/src/main/module-manifest/`，构建时在 APK
+> 生成后再注入并重签（LSPosed 模板插件的做法）。`verifyModuleApk` 最后会用
+> `apksigner verify` 确认产物是有效签名、且没有把 Xposed API 打进 APK。
 
 发布签名（可选）：
 
@@ -76,7 +87,7 @@ app/src/main/java/io/syskil/
   -Psyskil.storePassword=... -Psyskil.keyAlias=... -Psyskil.keyPassword=...
 ```
 
-> `third_party/stubs/lsposed/lsposed-api.jar` 是 LSPosed 1.9.2 的 API，仅 `compileOnly`，不会打进 APK（`verifyModuleApk` 会检查这一点）。
+> Xposed API 源码从 LSPosed v1.9.2 原样拷贝在 `third_party/lsposed-api-src/`，由 `:xposed-api` 模块编译、以 `compileOnly` 给 `:app` 使用；`xposed-api/fakesrc/` 只是编译期占位（LSPosed 内部包），不会进入 APK（`verifyModuleApk` 会检查）。
 
 ## 安装与激活
 
