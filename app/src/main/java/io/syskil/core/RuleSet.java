@@ -55,16 +55,34 @@ public final class RuleSet {
         return new RuleSet(new LinkedHashSet<>(other.rules));
     }
 
-    /** Insert or replace, keeping the original insertion order. */
+    /**
+     * Insert or replace. Replacement overwrites the existing row in place, so
+     * the manager (which reads the database and edits rows) preserves order,
+     * while the module only ever needs a lookup by package.
+     */
     public void put(AppRule rule) {
-        rules.removeIf(r -> r.pkg.equals(rule.pkg));
-        if (!rule.isNoOp() && rule.isEnabled()) {
-            rules.add(rule);
+        if (rule.isNoOp() || !rule.isEnabled()) {
+            remove(rule.pkg);
+            return;
         }
+        for (java.util.Iterator<AppRule> it = rules.iterator(); it.hasNext(); ) {
+            if (it.next().pkg.equals(rule.pkg)) {
+                it.remove();
+                break;
+            }
+        }
+        rules.add(rule);
     }
 
     public void remove(String pkg) {
         rules.removeIf(r -> r.pkg.equals(pkg));
+    }
+
+    /** Index by package for hot-path lookups (one pass). */
+    public java.util.Map<String, AppRule> byPackage() {
+        java.util.HashMap<String, AppRule> m = new java.util.HashMap<>(rules.size() * 2);
+        for (AppRule r : rules) m.put(r.pkg, r);
+        return m;
     }
 
     public boolean isEmpty() {
