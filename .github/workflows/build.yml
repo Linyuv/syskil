@@ -59,6 +59,9 @@ jobs:
           n=$(find app/build/xposed-api -name "*.class" | wc -l)
           echo "xposed-api classes: $n"
           test "$n" -gt 20 || { echo "xposedApi produced no classes"; exit 1; }
+      - name: DEBUG api
+        run: ls -la app/build/xposed-api/classes 2>&1 | head; find app/build/xposed-api -name "*.class" | wc -l
+
       - name: Build APK + module zip
         run: ./gradlew --no-daemon --console=plain assembleDebug verifyModuleApk packageModule
 
